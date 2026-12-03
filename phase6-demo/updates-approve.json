@@ -1,0 +1,21 @@
+[
+  {
+    "update_id": 1,
+    "callback_query": {
+      "id": "demo-cq-1",
+      "from": {
+        "id": "reviewer-placeholder-001",
+        "is_bot": false,
+        "first_name": "Reviewer"
+      },
+      "message": {
+        "message_id": "mock-tg-2",
+        "chat": {
+          "id": "reviewer-placeholder-001",
+          "type": "private"
+        }
+      },
+      "data": "approve:928fd9fc-78f5-41ca-9773-01aba1621ba3:a710ea47"
+    }
+  }
+]

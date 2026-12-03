@@ -1,0 +1,24 @@
+video 1 registered, sha256 df3481192b7e45fb…
+$ factory review send --video-id 1 --db /home/hatch/workspace/faceless-factory/data/phase6-demo.db --mock
+sent video 1 for review
+decision: 928fd9fc-78f5-41ca-9773-01aba1621ba3
+video message: mock-tg-1 review message: mock-tg-2
+script v1 caption v1
+status: pending (no reply is never approval)
+decision_id: 928fd9fc-78f5-41ca-9773-01aba1621ba3
+updates written to /home/hatch/workspace/faceless-factory/phase6-demo/updates-approve.json
+$ factory review poll --once --db /home/hatch/workspace/faceless-factory/data/phase6-demo.db --mock --updates-file /home/hatch/workspace/faceless-factory/phase6-demo/updates-approve.json
+received: 1 processed: 1 duplicates: 0 ignored: 0
+offset: 2
+$ factory review status --video-id 1 --db /home/hatch/workspace/faceless-factory/data/phase6-demo.db
+video 1: لماذا ننسى الأحلام
+video status: ready-for-review
+approval: approved (decision 928fd9fc-78f5-41ca-9773-01aba1621ba3)
+decided_by: reviewer-placeholder-001 at 2026-12-03T18:08:45.322585+00:00
+telegram message: mock-tg-2
+script v1 caption v1
+approval valid: True
+$ factory review poll --once --db /home/hatch/workspace/faceless-factory/data/phase6-demo.db --mock --updates-file /home/hatch/workspace/faceless-factory/phase6-demo/updates-approve.json
+received: 0 processed: 0 duplicates: 0 ignored: 0
+offset: 2
+demo complete: approve recorded, redelivery deduplicated

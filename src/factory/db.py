@@ -267,6 +267,70 @@ class Repository:
         )
         self.conn.commit()
 
+    def reissue_approval(self, video_id, decision_id, callback_nonce,
+                         script_version, caption_version, video_sha256,
+                         telegram_message_id=None):
+        """Void a pending approval and bind a fresh decision to the video.
+
+        approvals.video_id is UNIQUE, so a re-send after a stale video
+        updates the same row instead of inserting a second one. The old
+        decision_id and nonce stop resolving, which voids the old buttons.
+        Only a pending approval may be reissued; decided rows are final.
+        """
+        row = self.get_approval_by_video(video_id)
+        if row is None:
+            raise ValueError(f"no approval for video {video_id}")
+        if row["status"] != "pending":
+            raise ValueError(
+                f"approval for video {video_id} already decided as "
+                f"{row['status']}; it cannot be reissued"
+            )
+        self.conn.execute(
+            "UPDATE approvals SET decision_id = ?, callback_nonce = ?,"
+            " script_version = ?, caption_version = ?, video_sha256 = ?,"
+            " telegram_message_id = ?, decided_by = NULL, decided_at = NULL,"
+            " note = NULL WHERE video_id = ?",
+            (decision_id, callback_nonce, script_version, caption_version,
+             video_sha256, telegram_message_id, video_id),
+        )
+        self.conn.commit()
+        return self.get_approval_by_decision(decision_id)
+
+    def set_approval_message_id(self, decision_id, telegram_message_id):
+        self.conn.execute(
+            "UPDATE approvals SET telegram_message_id = ? WHERE decision_id = ?",
+            (telegram_message_id, decision_id),
+        )
+        self.conn.commit()
+
+    # -- scripts / captions / sources / assets (review reads) --------------
+    def get_latest_script(self, video_id):
+        return self.conn.execute(
+            "SELECT * FROM scripts WHERE video_id = ?"
+            " ORDER BY version DESC LIMIT 1",
+            (video_id,),
+        ).fetchone()
+
+    def get_latest_caption_version(self, video_id):
+        row = self.conn.execute(
+            "SELECT MAX(version) FROM captions WHERE video_id = ?",
+            (video_id,),
+        ).fetchone()
+        return row[0] if row else None
+
+    def list_sources(self, video_id):
+        return self.conn.execute(
+            "SELECT * FROM sources WHERE video_id = ? ORDER BY id",
+            (video_id,),
+        ).fetchall()
+
+    def get_asset(self, video_id, kind):
+        return self.conn.execute(
+            "SELECT * FROM assets WHERE video_id = ? AND kind = ?"
+            " ORDER BY id DESC LIMIT 1",
+            (video_id, kind),
+        ).fetchone()
+
     # -- publish log ---------------------------------------------------------
     def add_publish_log(self, video_id, decision_id, platform, status, **extra):
         cur = self.conn.execute(
@@ -313,6 +377,45 @@ class Repository:
             " WHERE job_key LIKE ? ORDER BY job_key",
             (prefix + "%",),
         ).fetchall()
+
+    # -- telegram state / processed callbacks (Phase 6) --------------------
+    def get_state(self, key: str):
+        row = self.conn.execute(
+            "SELECT value FROM telegram_state WHERE key = ?", (key,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def set_state(self, key: str, value: str) -> None:
+        self.conn.execute(
+            "INSERT INTO telegram_state (key, value, updated_at)"
+            " VALUES (?, ?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value,"
+            " updated_at = excluded.updated_at",
+            (key, value, utcnow()),
+        )
+        self.conn.commit()
+
+    def get_processed_callback(self, callback_query_id: str):
+        return self.conn.execute(
+            "SELECT * FROM processed_callbacks WHERE callback_query_id = ?",
+            (callback_query_id,),
+        ).fetchone()
+
+    def record_processed_callback(self, callback_query_id: str, update_id,
+                                  decision_id, action, reviewer_id, result: str):
+        self.conn.execute(
+            "INSERT INTO processed_callbacks (callback_query_id, update_id,"
+            " decision_id, action, reviewer_id, result, processed_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (callback_query_id, update_id, decision_id, action,
+             reviewer_id, result, utcnow()),
+        )
+        self.conn.commit()
+
+    def count_processed_callbacks(self) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM processed_callbacks"
+        ).fetchone()[0]
 
     # -- idempotency / errors / analytics / quota ------------------------------
     def add_idempotency_key(self, key: str, request_hash: str, status="done",

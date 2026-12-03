@@ -11,6 +11,8 @@ EXPECTED_TABLES = {
     "captions", "assets", "videos", "approvals", "publish_log", "jobs",
     "idempotency_keys", "errors", "analytics", "quota_usage",
     "schema_migrations",
+    # Phase 6 (migration 002): Telegram approval state.
+    "telegram_state", "processed_callbacks",
 }
 
 
@@ -18,7 +20,7 @@ def test_migrations_apply_on_empty_db(db_path):
     conn = connect(db_path)
     try:
         applied = apply_migrations(conn)
-        assert applied == [1]
+        assert applied == [1, 2]
         assert EXPECTED_TABLES <= set(table_names(conn))
         # Re-applying is a no-op.
         assert apply_migrations(conn) == []
