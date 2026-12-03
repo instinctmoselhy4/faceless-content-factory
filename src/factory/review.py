@@ -31,6 +31,7 @@ from .interfaces import ApprovalChannel
 from .telegram import (
     ACTIONS,
     TelegramClient,
+    TelegramError,
     build_keyboard,
     build_review_caption,
     build_review_text,
@@ -38,6 +39,22 @@ from .telegram import (
 )
 
 OFFSET_KEY = "getupdates_offset"
+
+
+def _answer(client, repo, callback_query_id: str, text: str) -> bool:
+    """Best-effort callback toast.
+
+    The decision is the source of truth; the toast is only feedback.
+    Telegram answers 400 when the query id is too old (the reviewer
+    tapped, then the poll ran late), so a failed toast is logged and
+    never loses the decision or wedges the poll offset.
+    """
+    try:
+        client.answer_callback_query(callback_query_id, text)
+        return True
+    except TelegramError as exc:
+        repo.add_error("review", f"answerCallbackQuery failed: {exc}")
+        return False
 
 
 class ReviewError(ValueError):
@@ -160,7 +177,7 @@ def handle_callback(repo: Repository, client: TelegramClient, update: dict,
             cq_id, update_id, decision_id, action, reviewer_id or None, result)
 
     if parsed is None:
-        client.answer_callback_query(cq_id, "unknown button")
+        _answer(client, repo, cq_id, "unknown button")
         _record("invalid_data")
         return {"status": "invalid_data", "callback_query_id": cq_id,
                 "update_id": update_id}
@@ -168,30 +185,30 @@ def handle_callback(repo: Repository, client: TelegramClient, update: dict,
     decision = ACTIONS[action]
 
     if reviewer_id not in allowlist:
-        client.answer_callback_query(cq_id, "not authorized")
+        _answer(client, repo, cq_id, "not authorized")
         _record("unauthorized", decision_id, action)
         return {"status": "unauthorized", "callback_query_id": cq_id,
                 "update_id": update_id, "decision_id": decision_id}
 
     approval = repo.get_approval_by_decision(decision_id)
     if approval is None:
-        client.answer_callback_query(cq_id, "approval not found")
+        _answer(client, repo, cq_id, "approval not found")
         _record("unknown_decision", decision_id, action)
         return {"status": "unknown_decision", "callback_query_id": cq_id,
                 "update_id": update_id, "decision_id": decision_id}
     if approval["callback_nonce"] != nonce:
-        client.answer_callback_query(cq_id, "invalid button")
+        _answer(client, repo, cq_id, "invalid button")
         _record("bad_nonce", decision_id, action)
         return {"status": "bad_nonce", "callback_query_id": cq_id,
                 "update_id": update_id, "decision_id": decision_id}
 
     if approval["status"] != "pending":
         if approval["status"] == decision:
-            client.answer_callback_query(cq_id, "already recorded")
+            _answer(client, repo, cq_id, "already recorded")
             _record("replay", decision_id, action)
             return {"status": "replay", "callback_query_id": cq_id,
                     "update_id": update_id, "decision_id": decision_id}
-        client.answer_callback_query(cq_id, "already decided")
+        _answer(client, repo, cq_id, "already decided")
         _record("already_decided", decision_id, action)
         return {"status": "already_decided", "callback_query_id": cq_id,
                 "update_id": update_id, "decision_id": decision_id}
@@ -201,8 +218,8 @@ def handle_callback(repo: Repository, client: TelegramClient, update: dict,
     if (current["sha256"] != approval["video_sha256"]
             or current["script_version"] != approval["script_version"]
             or current["caption_version"] != approval["caption_version"]):
-        client.answer_callback_query(
-            cq_id, "stale: video changed, a new review will be sent")
+        _answer(client, repo, cq_id,
+                "stale: video changed, a new review will be sent")
         repo.add_error(
             "review", f"stale approval {decision_id}: video "
             f"{approval['video_id']} changed since send")
@@ -214,7 +231,7 @@ def handle_callback(repo: Repository, client: TelegramClient, update: dict,
         decided = decide_approval(repo, decision_id, reviewer_id, decision,
                                   allowlist=allowlist)
     except ApprovalError as exc:
-        client.answer_callback_query(cq_id, str(exc)[:200])
+        _answer(client, repo, cq_id, str(exc)[:200])
         _record("error", decision_id, action)
         return {"status": "error", "callback_query_id": cq_id,
                 "update_id": update_id, "decision_id": decision_id,
@@ -222,10 +239,14 @@ def handle_callback(repo: Repository, client: TelegramClient, update: dict,
 
     edited = False
     if chat_id is not None and message_id is not None:
-        client.edit_message_reply_markup(
-            chat_id, message_id, {"inline_keyboard": []})
-        edited = True
-    client.answer_callback_query(cq_id, f"recorded: {decided['status']}")
+        try:
+            client.edit_message_reply_markup(
+                chat_id, message_id, {"inline_keyboard": []})
+            edited = True
+        except TelegramError as exc:
+            repo.add_error(
+                "review", f"editMessageReplyMarkup failed: {exc}")
+    _answer(client, repo, cq_id, f"recorded: {decided['status']}")
     _record(f"decided:{decision}", decision_id, action)
     return {"status": "decided", "callback_query_id": cq_id,
             "update_id": update_id, "decision_id": decision_id,

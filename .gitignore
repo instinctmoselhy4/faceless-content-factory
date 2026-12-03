@@ -20,3 +20,6 @@ phase3.5-test/*.png
 phase4-demo/*.png
 output/
 phase5-demo/*.mp4
+
+# live-test runtime state (reviewer id)
+phase6-live/live-state.json

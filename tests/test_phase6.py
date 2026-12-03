@@ -397,3 +397,83 @@ def test_cli_review_poll_requires_once(tmp_path, capsys):
 
     assert main(["review", "poll", "--db", str(tmp_path / "p.db")]) == 2
     assert "only --once polling" in capsys.readouterr().err
+
+
+# -- best-effort Telegram feedback -------------------------------------------
+# Live finding 2026-12-03: Telegram answers 400 to answerCallbackQuery when
+# the query id is too old (reviewer tapped, poll ran late). The toast must
+# never lose the decision or wedge the poll offset.
+
+class _FlakyTelegramClient(MockTelegramClient):
+    """Mock that fails one feedback call the way live Telegram does."""
+
+    def __init__(self, fail_answer=False, fail_edit=False, **kwargs):
+        super().__init__(**kwargs)
+        self.fail_answer = fail_answer
+        self.fail_edit = fail_edit
+
+    def answer_callback_query(self, callback_query_id, text=None):
+        if self.fail_answer:
+            raise TelegramError(
+                "Telegram answerCallbackQuery failed: HTTP 400")
+        return super().answer_callback_query(callback_query_id, text)
+
+    def edit_message_reply_markup(self, chat_id, message_id, reply_markup):
+        if self.fail_edit:
+            raise TelegramError(
+                "Telegram editMessageReplyMarkup failed: HTTP 400")
+        return super().edit_message_reply_markup(
+            chat_id, message_id, reply_markup)
+
+
+def _errors(repo):
+    return [r[0] for r in repo.conn.execute(
+        "SELECT message FROM errors WHERE stage = 'review'")]
+
+
+def test_failed_callback_toast_does_not_lose_decision(repo, niche_id, tmp_path):
+    _, _, _ = _send(repo, niche_id, tmp_path)
+    data = build_callback_data("approve", DECISION_ID, NONCE)
+    client = _FlakyTelegramClient(
+        updates=[_callback_update(4, "cq-1", int(REVIEWER), data)],
+        fail_answer=True)
+    result = poll_once(repo, client, [REVIEWER])
+    assert result["processed"] == 1
+    assert result["error"] is None
+    assert result["offset"] == "5"
+    assert repo.get_approval_by_decision(DECISION_ID)["status"] == "approved"
+    assert repo.count_processed_callbacks() == 1
+    assert any("answerCallbackQuery failed" in m for m in _errors(repo))
+
+
+def test_failed_keyboard_edit_does_not_lose_decision(repo, niche_id, tmp_path):
+    _, _, _ = _send(repo, niche_id, tmp_path)
+    data = build_callback_data("reject", DECISION_ID, NONCE)
+    client = _FlakyTelegramClient(
+        updates=[_callback_update(4, "cq-1", int(REVIEWER), data)],
+        fail_edit=True)
+    result = poll_once(repo, client, [REVIEWER])
+    assert result["processed"] == 1
+    assert result["error"] is None
+    assert repo.get_approval_by_decision(DECISION_ID)["status"] == "rejected"
+    assert any("editMessageReplyMarkup failed" in m for m in _errors(repo))
+
+
+def test_second_tap_after_decision_is_refused_even_when_toast_fails(
+        repo, niche_id, tmp_path):
+    _, _, _ = _send(repo, niche_id, tmp_path)
+    first = build_callback_data("changes", DECISION_ID, NONCE)
+    second = build_callback_data("approve", DECISION_ID, NONCE)
+    client = _FlakyTelegramClient(
+        updates=[
+            _callback_update(4, "cq-1", int(REVIEWER), first),
+            _callback_update(5, "cq-2", int(REVIEWER), second),
+        ],
+        fail_answer=True)
+    result = poll_once(repo, client, [REVIEWER])
+    assert result["processed"] == 2
+    assert result["error"] is None
+    assert result["offset"] == "6"
+    # First decision wins; the later approve tap is refused.
+    assert (repo.get_approval_by_decision(DECISION_ID)["status"]
+            == "changes_requested")

@@ -1,0 +1,18 @@
+Phase 6 live test — send step
+video 1, sha256 df3481192b7e45fb9a7d1bef8ead69b34d86c148655929f928ab8ea7cc6002b2
+decision 92681268-1f72-42e9-a6d5-61c96da54b80
+review message id 3
+waiting for the reviewer to tap a button in Telegram
+
+--- poll ---
+received: 0 processed: 0 duplicates: 0 ignored: 0
+offset: 709066650
+
+--- status ---
+video 1: لماذا ننسى الأحلام
+video status: ready-for-review
+approval: changes_requested (decision 92681268-1f72-42e9-a6d5-61c96da54b80)
+decided_by: <reviewer> at 2026-12-03T18:56:57.811845+00:00
+telegram message: 3
+script v1 caption v1
+approval valid: False
