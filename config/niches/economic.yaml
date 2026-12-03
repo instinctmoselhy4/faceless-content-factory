@@ -1,0 +1,27 @@
+# DISABLED STUB — no verification pipeline in this phase.
+# Economic content requires every figure from a retrievable, dated,
+# reputable source. That pipeline does NOT exist yet, so this niche
+# must stay disabled.
+slug: economic
+name: Economic
+language: ar
+dialect: egyptian
+tone: clear, factual
+enabled: false
+stub: true
+allowed_sources: []
+template_set: economic-v1
+voices:
+  - mock-voice-ar-eg-1
+hashtags:
+  - "#اقتصاد"
+schedule:
+  time: "09:00"
+  timezone: Africa/Cairo
+  videos_per_day: 0
+approval_required: true
+originality:
+  template_rotation: true
+  voice_rotation: true
+  min_distinct_templates: 3
+requires_human_review: true

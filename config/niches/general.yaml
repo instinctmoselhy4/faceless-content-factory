@@ -1,0 +1,26 @@
+slug: general
+name: General Knowledge
+language: ar
+dialect: egyptian
+tone: warm, simple
+enabled: true
+allowed_sources:
+  - wikidata
+  - wikipedia
+template_set: general-v1
+voices:
+  - mock-voice-ar-eg-1
+  - mock-voice-ar-eg-2
+hashtags:
+  - "#معلومة"
+  - "#تعلم"
+schedule:
+  time: "09:00"
+  timezone: Africa/Cairo
+  videos_per_day: 1
+approval_required: true
+originality:
+  template_rotation: true
+  voice_rotation: true
+  min_distinct_templates: 3
+requires_human_review: true

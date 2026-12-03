@@ -1,0 +1,18 @@
+# Secrets and local artefacts — never committed
+.env
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.pytest_cache/
+media/
+output/
+phase2-scratch/
+backups/
+*.mp4
+*.mp3
+*.wav

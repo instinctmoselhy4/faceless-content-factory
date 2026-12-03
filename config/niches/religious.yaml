@@ -1,0 +1,27 @@
+# DISABLED STUB — no verification pipeline in this phase.
+# Religious content requires verbatim retrieval from trusted structured
+# sources (Tanzil / sunnah.com) and exact comparison. That pipeline does
+# NOT exist yet, so this niche must stay disabled.
+slug: religious
+name: Religious
+language: ar
+dialect: modern_standard
+tone: respectful, clear
+enabled: false
+stub: true
+allowed_sources: []
+template_set: religious-v1
+voices:
+  - mock-voice-ar-msa-1
+hashtags:
+  - "#إسلام"
+schedule:
+  time: "09:00"
+  timezone: Africa/Cairo
+  videos_per_day: 0
+approval_required: true
+originality:
+  template_rotation: true
+  voice_rotation: true
+  min_distinct_templates: 3
+requires_human_review: true
