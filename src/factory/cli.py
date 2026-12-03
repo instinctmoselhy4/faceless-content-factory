@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+import time
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "src"))
@@ -14,8 +15,14 @@ from factory.approval import DEFAULT_ALLOWLIST  # noqa: E402
 from factory.backup import backup_database, restore_database  # noqa: E402
 from factory.db import Repository, apply_migrations, connect  # noqa: E402
 from factory.dry_run import run_dry_run  # noqa: E402
-from factory.mocks import MockTelegramClient  # noqa: E402
+from factory.instagram import InstagramError, InstagramGraphClient  # noqa: E402
+from factory.mocks import MockInstagramClient, MockTelegramClient  # noqa: E402
 from factory.produce import produce_video  # noqa: E402
+from factory.publish import (  # noqa: E402
+    PublishError,
+    publish_status,
+    publish_video,
+)
 from factory.review import (  # noqa: E402
     ReviewError,
     poll_once,
@@ -23,6 +30,20 @@ from factory.review import (  # noqa: E402
     send_for_review,
 )
 from factory.telegram import TelegramBotClient, TelegramError  # noqa: E402
+
+
+def _instagram_client(args):
+    """Build the Instagram client: mock for offline runs, real otherwise."""
+    if getattr(args, "mock", False):
+        return MockInstagramClient()
+    token = os.environ.get("INSTAGRAM_ACCESS_TOKEN")
+    user_id = os.environ.get("INSTAGRAM_USER_ID")
+    if not token or not user_id:
+        print("error: INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_USER_ID must "
+              "both be set (see .env.example); use --mock for an offline "
+              "run", file=sys.stderr)
+        return None
+    return InstagramGraphClient(token, user_id)
 
 
 def _default_db() -> str:
@@ -128,6 +149,24 @@ def main(argv=None) -> int:
     s.add_argument("--updates-file", default=None,
                    help="with --mock: JSON file of updates to deliver")
     s = rp.add_parser("status", help="show a video's review state")
+    s.add_argument("--video-id", type=int, required=True)
+    s.add_argument("--db", default=None)
+
+    p = sub.add_parser("publish", help="publish an approved video to Instagram")
+    p.add_argument("--video-id", type=int, default=None,
+                   help="video to publish (omit with the status subcommand)")
+    p.add_argument("--db", default=None)
+    p.add_argument("--mock", action="store_true",
+                   help="offline run with the mock client (no network)")
+    p.add_argument("--video-url-base", default=None,
+                   help="public base URL for the video file; "
+                   "default: INSTAGRAM_VIDEO_URL_BASE")
+    p.add_argument("--poll-interval-seconds", type=int, default=60,
+                   help="seconds between container polls (real runs)")
+    p.add_argument("--max-polls", type=int, default=5,
+                   help="max container polls before giving up")
+    pp = p.add_subparsers(dest="publish_command")
+    s = pp.add_parser("status", help="show a video's publish state")
     s.add_argument("--video-id", type=int, required=True)
     s.add_argument("--db", default=None)
 
@@ -255,6 +294,64 @@ def main(argv=None) -> int:
                     print(f"error: {result['error']}", file=sys.stderr)
                     return 1
                 return 0
+        finally:
+            conn.close()
+    if args.command == "publish":
+        conn = connect(db_path)
+        try:
+            apply_migrations(conn)
+            repo = Repository(conn)
+            if getattr(args, "publish_command", None) == "status":
+                try:
+                    info = publish_status(repo, args.video_id)
+                except PublishError as exc:
+                    print(f"error: {exc}", file=sys.stderr)
+                    return 2
+                print(f"video {info['video_id']}: {info['title']}")
+                print(f"video status: {info['video_status']}")
+                if info["approval"] is None:
+                    print("approval: none")
+                else:
+                    print(f"approval: {info['approval']['status']} "
+                          f"(decision {info['approval']['decision_id']})")
+                print(f"approval valid: {info['approval_valid']}")
+                if info["publish"] is None:
+                    print("publish: none")
+                else:
+                    pub = info["publish"]
+                    print(f"publish: {pub['status']} "
+                          f"container {pub['container_id']} "
+                          f"media {pub['instagram_media_id']}")
+                    print(f"public url: {pub['public_url']}")
+                return 0
+            if args.video_id is None:
+                print("error: --video-id is required to publish",
+                      file=sys.stderr)
+                return 2
+            client = _instagram_client(args)
+            if client is None:
+                return 2
+            try:
+                result = publish_video(
+                    repo, client, args.video_id,
+                    video_url_base=args.video_url_base,
+                    poll_interval_s=args.poll_interval_seconds,
+                    max_polls=args.max_polls,
+                    sleep=(lambda s: None) if args.mock else time.sleep)
+            except (PublishError, InstagramError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+            print(f"video {result['video_id']}: {result['status']}")
+            print(f"container: {result['container_id']} "
+                  f"media: {result['instagram_media_id']}")
+            print(f"public url: {result['public_url']}")
+            if result.get("polls") is not None:
+                print(f"polls: {result['polls']}")
+            if result.get("reason"):
+                print(f"reason: {result['reason']}")
+            if result["status"] in ("published", "already_published"):
+                return 0
+            return 1
         finally:
             conn.close()
     return 2

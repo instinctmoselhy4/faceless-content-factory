@@ -318,6 +318,13 @@ class Repository:
         ).fetchone()
         return row[0] if row else None
 
+    def get_latest_caption(self, video_id):
+        return self.conn.execute(
+            "SELECT * FROM captions WHERE video_id = ?"
+            " ORDER BY version DESC LIMIT 1",
+            (video_id,),
+        ).fetchone()
+
     def list_sources(self, video_id):
         return self.conn.execute(
             "SELECT * FROM sources WHERE video_id = ? ORDER BY id",
@@ -343,6 +350,37 @@ class Repository:
         )
         self.conn.commit()
         return cur.lastrowid
+
+    def get_publish_log_by_decision(self, decision_id: str):
+        return self.conn.execute(
+            "SELECT * FROM publish_log WHERE decision_id = ?",
+            (decision_id,),
+        ).fetchone()
+
+    def get_publish_log_by_video(self, video_id: int):
+        return self.conn.execute(
+            "SELECT * FROM publish_log WHERE video_id = ?"
+            " ORDER BY id DESC LIMIT 1",
+            (video_id,),
+        ).fetchone()
+
+    def update_publish_log(self, decision_id: str, status: str, **extra):
+        """Update the publish row for one decision (retry / resume).
+
+        publish_log.decision_id is UNIQUE, so a retry updates the same
+        row instead of inserting a second one."""
+        fields = {"status": status}
+        for key in ("instagram_media_id", "container_id", "public_url",
+                    "published_at", "error_json"):
+            if key in extra:
+                fields[key] = extra[key]
+        assignments = ", ".join(f"{key} = ?" for key in fields)
+        self.conn.execute(
+            f"UPDATE publish_log SET {assignments} WHERE decision_id = ?",
+            (*fields.values(), decision_id),
+        )
+        self.conn.commit()
+        return self.get_publish_log_by_decision(decision_id)
 
     # -- jobs ------------------------------------------------------------------
     def get_job(self, job_key: str):

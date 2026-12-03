@@ -17,6 +17,12 @@ from .interfaces import (
     StorageHost,
     TTSProvider,
 )
+from .instagram import (
+    STATUS_FINISHED,
+    STATUS_IN_PROGRESS,
+    InstagramClient,
+    InstagramError,
+)
 from .telegram import TelegramClient
 
 
@@ -138,3 +144,71 @@ class MockTelegramClient(TelegramClient):
         self.edited.append(
             {"chat_id": chat_id, "message_id": message_id,
              "reply_markup": reply_markup})
+
+
+class MockInstagramClient(InstagramClient):
+    """Deterministic in-memory Instagram stand-in. No network.
+
+    The container lifecycle is scripted: each container_status call
+    returns the next entry of `status_script` (default
+    ["IN_PROGRESS", "FINISHED"]). When the script runs out it stays
+    FINISHED, so a default client always completes. Pass ["ERROR"] or
+    ["IN_PROGRESS", "EXPIRED"] to script a failed container. All calls
+    are recorded, so tests can prove a second publish made no new API
+    call. publish_container refuses a container that is not FINISHED,
+    exactly like the real flow must.
+    """
+
+    def __init__(self, status_script=None):
+        self.status_script = list(
+            status_script if status_script is not None
+            else [STATUS_IN_PROGRESS, STATUS_FINISHED])
+        self.created: list = []
+        self.status_calls: list = []
+        self.published: list = []
+        self.media_lookups: list = []
+        self._statuses: dict = {}
+        self._last_status: dict = {}
+        self._next_container = 1
+        self._next_media = 1
+
+    def create_container(self, video_url: str, caption: str,
+                         cover_url: str = None, thumb_offset: int = None,
+                         share_to_feed: bool = None) -> str:
+        container_id = f"mock-ig-container-{self._next_container}"
+        self._next_container += 1
+        self.created.append(
+            {"container_id": container_id, "video_url": video_url,
+             "caption": caption, "cover_url": cover_url,
+             "thumb_offset": thumb_offset, "share_to_feed": share_to_feed})
+        self._statuses[container_id] = list(self.status_script)
+        return container_id
+
+    def container_status(self, container_id: str) -> str:
+        self.status_calls.append(container_id)
+        script = self._statuses.get(container_id)
+        if script is None:
+            raise InstagramError(f"unknown container: {container_id}")
+        status = script.pop(0) if script else STATUS_FINISHED
+        self._last_status[container_id] = status
+        return status
+
+    def publish_container(self, container_id: str) -> str:
+        if container_id not in self._statuses:
+            raise InstagramError(f"unknown container: {container_id}")
+        # The last status the poller saw must be FINISHED: publishing an
+        # unfinished container is refused, never attempted.
+        if self._last_status.get(container_id) != STATUS_FINISHED:
+            raise InstagramError(
+                f"container {container_id} is not FINISHED; refusing "
+                "to publish")
+        media_id = f"mock-ig-media-{self._next_media}"
+        self._next_media += 1
+        self.published.append(
+            {"container_id": container_id, "media_id": media_id})
+        return media_id
+
+    def get_media(self, media_id: str) -> dict:
+        self.media_lookups.append(media_id)
+        return {"id": media_id, "media_type": "REELS",
+                "permalink": f"https://example.invalid/reel/{media_id}"}

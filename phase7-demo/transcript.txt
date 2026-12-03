@@ -1,0 +1,22 @@
+Phase 7 demo — mock Instagram publish
+video 1, sha256 df3481192b7e45fb9a7d1bef8ead69b34d86c148655929f928ab8ea7cc6002b2
+public url base: https://example.invalid/videos (placeholder, never fetched)
+
+$ factory publish --video-id 1 --mock
+video 1: published
+container: mock-ig-container-1 media: mock-ig-media-1
+public url: https://example.invalid/videos/produce-general-3.mp4
+polls: 2
+
+$ factory publish status --video-id 1
+video 1: لماذا ننسى الأحلام
+video status: published
+approval: approved (decision 77777777-8888-9999-aaaa-bbbbbbbbbbbb)
+approval valid: True
+publish: published container mock-ig-container-1 media mock-ig-media-1
+public url: https://example.invalid/videos/produce-general-3.mp4
+
+$ factory publish --video-id 1 --mock (again)
+video 1: already_published
+container: mock-ig-container-1 media: mock-ig-media-1
+public url: https://example.invalid/videos/produce-general-3.mp4
