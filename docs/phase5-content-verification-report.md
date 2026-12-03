@@ -1,5 +1,5 @@
 # Phase 5 — Content Verification Report
-**Date:** 2026-12-03 · **Status:** COMPLETE, awaiting review · **Scope:** verification engine + needs-review gate + produce integration. No accounts created, no keys obtained. The sunnah.com API key was NOT requested (needs the user's GitHub account — draft in §6).
+**Date:** 2026-12-03 · **Status:** APPROVED by the user 2026-12-03 · **Scope:** verification engine + needs-review gate + produce integration. No accounts created, no keys obtained. The sunnah.com API key was requested 2026-12-03 via GitHub issue sunnah-com/api#4625 (status Backlog, awaiting maintainer reply; daily check set up).
 
 ## What was built
 - `src/factory/verify.py` — Quran, hadith and economic verifiers + report/orchestration:
@@ -31,7 +31,7 @@
 4. **Produce bug:** the verification-recording loop rebound the `result` variable (render dict), crashing the return. Fixed by renaming the loop variable.
 
 ## What is still missing / needs the user
-- **sunnah.com API key — NOT requested.** It needs a GitHub issue filed from the user's GitHub account. Draft below; filing it is a user decision (no account exists yet in this project).
+- **sunnah.com API key — REQUESTED 2026-12-03** via GitHub issue [sunnah-com/api#4625](https://github.com/sunnah-com/api/issues/4625) ("Request for API access: instinctmoselhy4", status Backlog). No key issued yet; a daily check for a maintainer reply is set up.
 - No fatwa/ruling logic exists anywhere in the verifier — by design; the verifier only compares quoted text.
 - IMF data is not implemented yet (World Bank covers the economic niche for now); the IMF SDMX client is still open.
 - Real TTS/stock/music are still placeholders (Phase 4).
