@@ -1,5 +1,5 @@
 # Phase 3 — Foundation Report (narrow scope)
-**Date:** 2026-12-03 · **Status:** COMPLETE, awaiting review · **Scope:** foundation only — no Phase 3.5 or later work started.
+**Date:** 2026-12-03 · **Status:** APPROVED by the user on 2026-12-03 · **Scope:** foundation only — no Phase 3.5 or later work started.
 
 ## 1. Summary
 - Built the project scaffold under `~/workspace/faceless-factory/` with a local-only git repo (6 commits, no remote).
