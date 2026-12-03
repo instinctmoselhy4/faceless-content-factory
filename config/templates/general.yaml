@@ -1,0 +1,29 @@
+# Render template: general niche
+# Safe-zone rule from Phase 3.5: subtitle block bottom must stay above
+# y=1248 (65% of 1920). MarginV is the distance from the bottom edge to
+# the bottom of the subtitle block, so MarginV must be >= 672.
+name: general
+font: Noto Sans Arabic
+font_size: 64
+bold: true
+primary_color: "FFFFFF"
+outline_color: "000000"
+outline: 3
+shadow: 0
+margin_l: 90
+margin_r: 90
+margin_v: 700
+alignment: 2
+max_words_per_line: 12
+max_lines_per_cue: 2
+ken_burns: true
+ken_burns_max_zoom: 1.15
+fade_seconds: 0.5
+music_volume: 0.15
+duck_threshold_db: -30
+duck_ratio: 8
+loudness_target_lufs: -16
+loudness_true_peak_db: -1.5
+min_duration_seconds: 30
+max_duration_seconds: 60
+max_file_size_mb: 40

@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, "src"))
 from factory.backup import backup_database, restore_database  # noqa: E402
 from factory.db import apply_migrations, connect  # noqa: E402
 from factory.dry_run import run_dry_run  # noqa: E402
+from factory.produce import produce_video  # noqa: E402
 
 
 def _default_db() -> str:
@@ -32,6 +33,17 @@ def main(argv=None) -> int:
     p.add_argument("--config-dir", default=None)
     p.add_argument("--slow", action="store_true",
                    help="sleep briefly per stage (crash testing)")
+
+    p = sub.add_parser("produce", help="produce a real video (local placeholders)")
+    p.add_argument("--niche", default="general")
+    p.add_argument("--topic", required=True)
+    p.add_argument("--script-file", default=None,
+                   help="one subtitle cue per line; default: mock script from topic")
+    p.add_argument("--footage", default=None,
+                   help="local footage file; default: generated test pattern")
+    p.add_argument("--db", default=None)
+    p.add_argument("--config-dir", default=None)
+    p.add_argument("--out-dir", default=None)
 
     p = sub.add_parser("migrate", help="apply pending migrations")
     p.add_argument("--db", default=None)
@@ -57,6 +69,28 @@ def main(argv=None) -> int:
         print(f"run {result['run_id']} ready for review")
         print(f"video sha256: {result['video_sha256']}")
         return 0
+    if args.command == "produce":
+        script_lines = None
+        if args.script_file:
+            with open(args.script_file, encoding="utf-8") as fh:
+                script_lines = [ln.strip() for ln in fh if ln.strip()]
+            if not script_lines:
+                print("error: script file has no cues", file=sys.stderr)
+                return 2
+        result = produce_video(
+            db_path, args.niche, args.config_dir or _default_config(),
+            args.topic, script_lines=script_lines,
+            footage_path=args.footage, out_dir=args.out_dir)
+        print(f"run {result['run_key']}")
+        print(f"video: {result['path']}")
+        print(f"duration: {result['duration']:.1f}s  size: "
+              f"{result['size_bytes'] / (1024 * 1024):.1f} MB  voice: {result['voice']}")
+        print(f"sha256: {result['sha256']}")
+        for check in result["qc"]:
+            print(f"qc {'PASS' if check['passed'] else 'FAIL'} "
+                  f"{check['name']}: {check['detail']}")
+        print(f"status: {'ready-for-review' if result['qc_passed'] else 'needs_review'}")
+        return 0 if result["qc_passed"] else 1
     if args.command == "migrate":
         conn = connect(db_path)
         try:

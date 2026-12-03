@@ -17,3 +17,5 @@ backups/
 *.mp3
 *.wav
 phase3.5-test/*.png
+phase4-demo/*.png
+output/
