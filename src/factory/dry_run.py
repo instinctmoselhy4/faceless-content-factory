@@ -79,14 +79,19 @@ def run_dry_run(db_path: str, niche_slug: str, config_dir: str,
                         repo.add_idea(niche_id, topic, topic_hash)
                         repo.mark_topic_used(topic_hash)
                 elif stage == "research":
-                    if not repo.source_exists("https://example.invalid/source"):
-                        repo.add_source(None, "mock",
-                                        "https://example.invalid/source",
-                                        reference_text="mock source")
+                    # Mock research: look the source up, but do NOT store it
+                    # yet — sources are attached to the video once it exists
+                    # (see the script stage below), so no source row ever
+                    # carries a NULL video_id.
+                    llm.generate(f"research:{topic}")
                 elif stage == "script":
                     video_id = repo.create_video(
                         niche_id, f"Mock video: {topic}", video_sha,
                         template=niche.template_set, voice=niche.voices[0])
+                    if not repo.source_exists("https://example.invalid/source"):
+                        repo.add_source(video_id, "mock",
+                                        "https://example.invalid/source",
+                                        reference_text="mock source")
                     repo.add_script(video_id, 1, llm.generate(topic),
                                     model="mock-llm", verification_status="mock")
                 elif stage == "fact-check":

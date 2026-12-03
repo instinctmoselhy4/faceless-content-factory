@@ -183,9 +183,9 @@ Restore refuses to overwrite an existing target without an explicit flag (pytest
 1. The prompt says the dry run must support "kill the process mid-run" — implemented with a deterministic run id and per-stage jobs; a `--slow` flag (0.5 s/stage) exists only to make the kill window observable in tests. Is that flag acceptable to keep?
    **Resolved 2026-12-03: user approved keeping `--slow`.**
 2. `topics_used` is keyed by topic hash with an optional `video_id`; on resume the video id is back-filled. Is that the intended semantic, or should a topic be marked used only when its video exists?
-   **Pending — user asked for a simpler explanation (2026-12-03).**
+   **Resolved 2026-12-03: user deferred to the assistant — keep current behavior (mark at idea stage, back-fill video_id on resume). A topic is burned if its video fails, which is the safer side against duplicates.**
 3. The `research` stage currently records a mock source with `video_id NULL` (the video is created in the `script` stage). Should sources instead be attached to the video after it exists, or is a NULL video_id acceptable for the foundation?
-   **Pending — user asked for a simpler explanation (2026-12-03).**
+   **Resolved 2026-12-03: user agreed — sources are now attached after the video exists. Changed in `src/factory/dry_run.py`: the research stage only does the mock lookup; the source row is inserted in the script stage with the video_id. Verified: 42 tests pass, dry run shows 0 NULL sources.**
 4. Should the `data/` runtime directory be committed as an empty placeholder (e.g. with `.gitkeep`), or stay fully git-ignored as now?
    **Resolved 2026-12-03: user approved keeping `data/` fully git-ignored as now.**
 
