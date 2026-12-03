@@ -41,6 +41,12 @@ def main(argv=None) -> int:
                    help="one subtitle cue per line; default: mock script from topic")
     p.add_argument("--footage", default=None,
                    help="local footage file; default: generated test pattern")
+    p.add_argument("--claims-file", default=None,
+                   help="JSON list of claims to verify before render")
+    p.add_argument("--offline", action="store_true",
+                   help="do not touch the network during verification")
+    p.add_argument("--cross-check-quran", action="store_true",
+                   help="also cross-check Quran quotes against live APIs")
     p.add_argument("--db", default=None)
     p.add_argument("--config-dir", default=None)
     p.add_argument("--out-dir", default=None)
@@ -80,7 +86,9 @@ def main(argv=None) -> int:
         result = produce_video(
             db_path, args.niche, args.config_dir or _default_config(),
             args.topic, script_lines=script_lines,
-            footage_path=args.footage, out_dir=args.out_dir)
+            footage_path=args.footage, out_dir=args.out_dir,
+            claims_file=args.claims_file, allow_network=not args.offline,
+            cross_check_quran=args.cross_check_quran)
         print(f"run {result['run_key']}")
         print(f"video: {result['path']}")
         print(f"duration: {result['duration']:.1f}s  size: "
@@ -89,8 +97,12 @@ def main(argv=None) -> int:
         for check in result["qc"]:
             print(f"qc {'PASS' if check['passed'] else 'FAIL'} "
                   f"{check['name']}: {check['detail']}")
-        print(f"status: {'ready-for-review' if result['qc_passed'] else 'needs_review'}")
-        return 0 if result["qc_passed"] else 1
+        if result["verification"] is not None:
+            for vr in result["verification"]["results"]:
+                print(f"verify {vr['status']} {vr['claim'].get('kind')}: "
+                      f"{vr['detail']} [{vr['source']}]")
+        print(f"status: {result['status']}")
+        return 0 if result["status"] == "ready-for-review" else 1
     if args.command == "migrate":
         conn = connect(db_path)
         try:

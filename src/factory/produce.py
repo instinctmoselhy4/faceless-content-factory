@@ -21,6 +21,7 @@ from .jobs import claim_job, complete_job, fail_job
 from .qc import qc_passed, run_qc
 from .render import make_placeholder_footage, render_video
 from .templates import load_template
+from .verify import VerificationReport, verify_claims
 from .voice import pick_voice, placeholder_music, placeholder_tts, script_timings
 
 
@@ -46,7 +47,10 @@ def _mock_script_lines(topic: str) -> list[str]:
 def produce_video(db_path: str, niche_slug: str, config_dir: str,
                   topic: str, script_lines: list[str] | None = None,
                   footage_path: str | None = None,
-                  out_dir: str | None = None) -> dict:
+                  out_dir: str | None = None,
+                  claims_file: str | None = None,
+                  allow_network: bool = True,
+                  cross_check_quran: bool = False) -> dict:
     """Run the full produce pipeline. Returns a summary dict."""
     niche = load_niche(os.path.join(config_dir, "niches", f"{niche_slug}.yaml"))
     if not niche.enabled:
@@ -84,11 +88,33 @@ def produce_video(db_path: str, niche_slug: str, config_dir: str,
 
     workdir = tempfile.mkdtemp(prefix="factory-produce-")
     try:
+        job_kinds = ["voice", "render", "qc"]
+        if claims_file:
+            job_kinds.insert(0, "fact-check")
         jobs = {}
-        for kind in ("voice", "render", "qc"):
+        for kind in job_kinds:
             key = f"{run_key}:{kind}"
             jobs[kind] = key
             claim_job(repo, key, kind)
+
+        # -- fact-check (content verification) ---------------------------
+        verification = None
+        if claims_file:
+            with open(claims_file, encoding="utf-8") as fh:
+                claims = json.load(fh)
+            project_root = os.path.dirname(os.path.abspath(config_dir))
+            verification = verify_claims(
+                claims,
+                pinned_quran_path=os.path.join(
+                    project_root, "sources", "quran-uthmani.txt"),
+                hadith_cache_dir=os.path.join(
+                    project_root, "sources", "hadith"),
+                allow_network=allow_network,
+                cross_check_quran=cross_check_quran)
+            report_path = os.path.join(out_dir, f"{run_key}-verification.json")
+            with open(report_path, "w", encoding="utf-8") as fh:
+                json.dump(verification.to_dict(), fh, ensure_ascii=False, indent=2)
+            complete_job(repo, jobs["fact-check"])
 
         # -- voice (placeholder TTS) --------------------------------------
         voice_path = os.path.join(workdir, "voice.m4a")
@@ -125,14 +151,19 @@ def produce_video(db_path: str, niche_slug: str, config_dir: str,
         # -- record -------------------------------------------------------
         sha = _sha256_file(out_path)
         title = lines[0][:80]
+        verified_ok = verification is None or verification.all_verified
+        status = ("ready-for-review" if (passed and verified_ok)
+                  else "needs_review")
+        verification_status = ("mock" if verification is None else
+                               "verified" if verification.all_verified else "failed")
         video_id = repo.create_video(
             niche_id, title, sha,
-            status="ready-for-review" if passed else "needs_review",
+            status=status,
             template=template.name, voice=voice)
         repo.add_idea(niche_id, topic, hashlib.sha256(topic.encode()).hexdigest())
         repo.mark_topic_used(hashlib.sha256(topic.encode()).hexdigest(), video_id)
         repo.add_script(video_id, 1, full_text, model="mock",
-                        verification_status="mock")
+                        verification_status=verification_status)
         repo.add_caption(video_id, 1, title,
                          hashtags=" ".join(niche.hashtags))
         repo.add_asset(video_id, "video", "local", local_path=out_path,
@@ -141,6 +172,13 @@ def produce_video(db_path: str, niche_slug: str, config_dir: str,
                        local_path=voice_path)
         repo.add_asset(video_id, "music", "placeholder",
                        local_path=music_path)
+        if verification is not None:
+            for vr in verification.results:
+                if vr.status == "verified":
+                    repo.add_source(
+                        video_id, vr.claim.get("kind", "general"),
+                        vr.source, data_date=vr.data_date or None,
+                        reference_text=(vr.retrieved or "")[:500])
         return {
             "run_key": run_key,
             "path": out_path,
@@ -152,6 +190,9 @@ def produce_video(db_path: str, niche_slug: str, config_dir: str,
             "qc_passed": passed,
             "qc": [{"name": c.name, "passed": c.passed, "detail": c.detail}
                    for c in checks],
+            "verification": (verification.to_dict()
+                             if verification is not None else None),
+            "status": status,
         }
     except Exception as exc:
         for kind, key in jobs.items():
