@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: SansSafe,Noto Sans Arabic,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,2,90,90,700,1
+Style: SansLow,Noto Sans Arabic,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,2,90,90,180,1
+Style: NaskhSafe,Noto Naskh Arabic,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,2,90,90,700,1
+Style: KufiSafe,Noto Kufi Arabic,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,2,90,90,700,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:04.00,SansSafe,,0,0,0,,بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+Dialogue: 0,0:00:04.00,0:00:08.00,SansSafe,,0,0,0,,هذا اختبار للكتابة العربية من اليمين لليسار، فهل تظهر الفاصلة في مكانها الصحيح؟
+Dialogue: 0,0:00:08.00,0:00:12.00,SansSafe,,0,0,0,,نما الاقتصاد بنسبة 5% في 2026، حسب تقرير البنك الدولي (World Bank).
+Dialogue: 0,0:00:12.00,0:00:16.00,SansSafe,,0,0,0,,الذكاء الاصطناعي AI يغيّر العالم، والتعلّم الآلي Machine Learning جزء منه.
+Dialogue: 0,0:00:16.00,0:00:20.00,SansSafe,,0,0,0,,السعر: 1,250 جنيهًا، والخصم 20%، والتوصيل مجاني.
+Dialogue: 0,0:00:20.00,0:00:24.00,SansSafe,,0,0,0,,قال الخبير: «السوق يتعافى ببطء، لكن الثقة تعود تدريجيًا مع تحسّن المؤشرات».
+Dialogue: 0,0:00:24.00,0:00:28.00,NaskhSafe,,0,0,0,,هذا اختبار للكتابة العربية من اليمين لليسار، فهل تظهر الفاصلة في مكانها الصحيح؟
+Dialogue: 0,0:00:28.00,0:00:32.00,KufiSafe,,0,0,0,,هذا اختبار للكتابة العربية من اليمين لليسار، فهل تظهر الفاصلة في مكانها الصحيح؟
+Dialogue: 0,0:00:32.00,0:00:36.00,SansLow,,0,0,0,,هذا السطر في المنطقة السفلية حيث تظهر أزرار إنستجرام.
